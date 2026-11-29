@@ -1,4 +1,13 @@
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  FormEvent,
+  KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -24,6 +33,7 @@ import {
   type UserIntegrationItem,
 } from './integrations';
 import IntegrationsModal from './IntegrationsModal';
+import ResizeHandle from './ResizeHandle';
 import SettingsDialog from './SettingsDialog';
 import Sidebar, { type HealthState } from './Sidebar';
 import {
@@ -35,6 +45,7 @@ import {
 } from './settings';
 import { linkifyCitations, MAX_QUERY_LENGTH } from './streaming';
 import { useQueryStream } from './useQueryStream';
+import { useResizablePanels } from './useResizablePanels';
 
 function downloadFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type });
@@ -224,8 +235,22 @@ export default function App({ onNavigate }: AppProps = {}) {
     onUnauthorized: handleUnauthorized,
   });
 
+  const shellRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+
+  const {
+    leftWidth,
+    rightWidth,
+    isCompactViewport,
+    isResizing,
+    getHandleProps,
+  } = useResizablePanels({
+    containerRef: shellRef,
+    leftOpen: !settings.sidebarCollapsed,
+    rightOpen: detailsOpen,
+    enabled: isAuthenticated,
+  });
 
   const view: 'home' | 'chat' =
     messages.length > 0 || loading || loadingThread ? 'chat' : 'home';
@@ -505,9 +530,20 @@ export default function App({ onNavigate }: AppProps = {}) {
     </form>
   );
 
+  const shellStyle = {
+    '--left-sidebar-width': `${leftWidth}px`,
+    '--right-sidebar-width': `${rightWidth}px`,
+  } as CSSProperties;
+
   return (
-    <div className="app-shell">
+    <div
+      ref={shellRef}
+      className={`app-shell${isResizing ? ' app-shell--resizing' : ''}`}
+      style={shellStyle}
+    >
       <Sidebar
+        id="sidebar-panel"
+        width={isCompactViewport ? undefined : leftWidth}
         user={user}
         conversations={conversations}
         activeThreadId={activeThreadId}
@@ -528,7 +564,16 @@ export default function App({ onNavigate }: AppProps = {}) {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <div className="workspace">
+      {!settings.sidebarCollapsed && !isCompactViewport && (
+        <ResizeHandle
+          {...getHandleProps('left')}
+          label="Resize conversation history sidebar"
+          controlsId="sidebar-panel"
+          testId="left-panel-resizer"
+        />
+      )}
+
+      <div className="workspace" data-testid="central-workspace">
         <header className="topbar">
           <div className="topbar-left">
             {settings.sidebarCollapsed && (
@@ -997,8 +1042,20 @@ export default function App({ onNavigate }: AppProps = {}) {
         </div>
       </div>
 
+      {detailsOpen && !isCompactViewport && (
+        <ResizeHandle
+          {...getHandleProps('right')}
+          label="Resize details panel"
+          controlsId="details-panel"
+          testId="right-panel-resizer"
+        />
+      )}
+
       <aside
+        id="details-panel"
+        data-testid="details-panel"
         className={`details-drawer${detailsOpen ? ' details-drawer--open' : ''}`}
+        style={detailsOpen && !isCompactViewport ? { width: `${rightWidth}px` } : undefined}
         aria-label="Sources and execution trace"
         aria-hidden={!detailsOpen}
       >
@@ -1016,11 +1073,11 @@ export default function App({ onNavigate }: AppProps = {}) {
         <ExecutionTrace steps={steps} traceUrl={traceUrl} />
         <EvidencePanel evidence={evidence} loading={loading} highlightedKey={highlightedCitation} />
       </aside>
-      {detailsOpen && (
+      {detailsOpen && isCompactViewport && (
         <button
           type="button"
           className="drawer-scrim"
-          aria-label="Close details"
+          aria-label="Close details backdrop"
           onClick={() => setDetailsOpen(false)}
         />
       )}

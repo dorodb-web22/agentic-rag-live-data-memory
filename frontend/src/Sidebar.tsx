@@ -5,6 +5,8 @@ import { groupConversationsByDate, type SavedConversation } from './chatStorage'
 export type HealthState = 'online' | 'offline' | 'checking';
 
 type Props = {
+  id?: string;
+  width?: number;
   user: AuthUser;
   conversations: SavedConversation[];
   activeThreadId: string | null;
@@ -29,6 +31,8 @@ const HEALTH_LABEL: Record<HealthState, string> = {
 };
 
 export default function Sidebar({
+  id,
+  width,
   user,
   conversations,
   activeThreadId,
@@ -57,7 +61,10 @@ export default function Sidebar({
 
   return (
     <aside
+      id={id}
+      data-testid="left-sidebar"
       className={`sidebar${collapsed ? ' sidebar--collapsed' : ''}`}
+      style={width !== undefined && !collapsed ? { width: `${width}px` } : undefined}
       aria-label="Primary navigation"
     >
       <div className="sidebar-profile">
