@@ -295,7 +295,7 @@ def _build_citation_index(records: list[dict[str, Any]]) -> dict[str, str]:
 
 
 _CITATION_PATTERN = re.compile(
-    r"([ \t]*)\[((?:GitHub|Gmail|Notion|SQL|Product|SQLite)-[^\]]+)\]([ \t]*)"
+    r"([ \t]*)\[((?:GitHub|Gmail|GCal|GSheet|Notion|SQL|Product|SQLite)-[^\]]+)\]([ \t]*)"
 )
 
 

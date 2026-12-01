@@ -30,7 +30,7 @@ export const ONBOARDING_SUGGESTIONS: SuggestedPromptCard[] = [
   },
   {
     label: 'Cross-source RAG',
-    text: 'How can you cross-check my GitHub issues, Gmail threads, and Notion docs together?',
+    text: 'How can you cross-check my GitHub issues, Gmail threads, and Google Sheets together?',
   },
   {
     label: 'Grounded citations',

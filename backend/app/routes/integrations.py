@@ -35,7 +35,6 @@ router = APIRouter(prefix="/integrations", tags=["integrations"])
 
 _GOOGLE_PROVIDERS = {"gmail", "google_sheets", "google_calendar"}
 _GITHUB_PROVIDER = "github"
-_NOTION_PROVIDER = "notion"
 _SQLITE_PROVIDER = "sqlite"
 
 
@@ -141,10 +140,6 @@ async def connect_provider(
         from app.integrations.github import build_github_auth_url
         url = build_github_auth_url(state)
 
-    elif provider == _NOTION_PROVIDER:
-        from app.integrations.notion import build_notion_auth_url
-        url = build_notion_auth_url(state)
-
     else:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown provider: {provider!r}")
 
@@ -186,13 +181,6 @@ async def oauth_callback(
             from app.integrations.github import exchange_github_code
             tokens = await exchange_github_code(code)
             scope_summary = "GitHub (Read-only)"
-            expires_at = None
-
-        elif provider == _NOTION_PROVIDER:
-            from app.integrations.notion import exchange_notion_code
-            tokens = await exchange_notion_code(code)
-            workspace = tokens.get("workspace_name", "")
-            scope_summary = f"Notion: {workspace}" if workspace else "Notion workspace"
             expires_at = None
 
         else:

@@ -134,7 +134,7 @@ export default function SettingsDialog({
               Connected integrations
               <small>
                 {connectedIntegrationsCount === 0
-                  ? 'Connect GitHub, Gmail, Notion, or upload SQLite.'
+                  ? 'Connect GitHub, Gmail, Google Sheets, Calendar, or upload SQLite.'
                   : `${connectedIntegrationsCount} tool${connectedIntegrationsCount === 1 ? '' : 's'} connected to your workspace.`}
               </small>
             </span>

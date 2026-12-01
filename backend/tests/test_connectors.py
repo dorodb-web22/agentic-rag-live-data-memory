@@ -303,51 +303,6 @@ async def test_gmail_connector_fetch_returns_messages() -> None:
     assert first["subject"] == "Invoice October"
 
 
-# ── Notion ────────────────────────────────────────────────────────────────────
-
-
-@pytest.mark.asyncio
-async def test_notion_connector_fetch_returns_pages() -> None:
-    from app.integrations.notion import NotionConnector
-
-    integ = _make_db_integration("notion")
-    tokens = {"access_token": "secret_notion_test"}
-
-    search_response = MagicMock()
-    search_response.status_code = 200
-    search_response.json.return_value = {
-        "results": [
-            {
-                "id": "page-abc-123",
-                "last_edited_time": "2026-11-01T12:00:00.000Z",
-                "properties": {
-                    "title": {
-                        "title": [{"plain_text": "Product Roadmap Q4"}]
-                    }
-                },
-                "url": "https://www.notion.so/page-abc-123",
-            }
-        ]
-    }
-    search_response.raise_for_status = MagicMock()
-
-    mock_client = AsyncMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=False)
-    mock_client.post = AsyncMock(return_value=search_response)
-
-    connector = NotionConnector(integration=integ, tokens=tokens)
-
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        results = await connector.fetch("roadmap")
-
-    assert len(results) >= 1
-    first = results[0]
-    assert first["source"] == "notion"
-    assert first["citation_key"].startswith("Notion-")
-    assert first["title"] == "Product Roadmap Q4"
-
-
 # ── SQLite ────────────────────────────────────────────────────────────────────
 
 

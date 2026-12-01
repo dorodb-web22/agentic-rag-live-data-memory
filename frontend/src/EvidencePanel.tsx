@@ -107,7 +107,7 @@ export default function EvidencePanel({ evidence, loading = false, highlightedKe
       {!evidence && !loading && (
         <p className="inspector-empty">
           Live records from your connected sources (<strong>GitHub</strong>, <strong>Gmail</strong>,{' '}
-          <strong>Notion</strong>, and <strong>SQLite</strong>) appear here with every grounded
+          <strong>Google Sheets</strong>, <strong>Calendar</strong>, and <strong>SQLite</strong>) appear here with every grounded
           answer.
         </p>
       )}

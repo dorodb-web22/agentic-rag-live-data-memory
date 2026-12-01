@@ -114,7 +114,7 @@ export const NODE_LABELS: Record<TraceNode, { label: string; detail: string }> =
 /** Turn `[GitHub-12]` / `[Gmail-abc]` / `[Notion-xyz]` / `[SQL-tbl-1]` / `[Product-3]` markers into markdown links (`#cite-...`). */
 export function linkifyCitations(markdown: string): string {
   return markdown.replace(
-    /\[((?:GitHub|Gmail|Notion|SQL|Product|SQLite)-[A-Za-z0-9_\-]+)\](?!\()/g,
+    /\[((?:GitHub|Gmail|GCal|GSheet|Notion|SQL|Product|SQLite)-[A-Za-z0-9_\-]+)\](?!\()/g,
     '[$1](#cite-$1)',
   );
 }
