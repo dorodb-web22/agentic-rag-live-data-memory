@@ -507,7 +507,7 @@ export default function App({ onNavigate }: AppProps = {}) {
         name="query"
         rows={1}
         aria-label="Ask a question"
-        placeholder="Ask across your connected GitHub, Gmail, Notion, or SQLite data…"
+        placeholder="Ask across your connected GitHub, Gmail, Google Sheets, Calendar, or SQLite data…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={onKeyDown}
@@ -748,7 +748,7 @@ export default function App({ onNavigate }: AppProps = {}) {
                     <div>
                       <strong>Connect your first tool</strong>
                       <span>
-                        Link GitHub, Gmail, Notion, or upload a SQLite database so answers are
+                        Link GitHub, Gmail, Google Sheets, Calendar, or upload a SQLite database so answers are
                         grounded in your live private workspace.
                       </span>
                     </div>

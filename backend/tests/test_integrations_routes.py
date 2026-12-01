@@ -84,8 +84,9 @@ def test_list_integrations_returns_catalog() -> None:
     body = resp.json()
     assert "integrations" in body
     providers = [i["provider"] for i in body["integrations"]]
-    for expected in ["github", "gmail", "notion", "sqlite", "google_sheets", "google_calendar"]:
+    for expected in ["github", "gmail", "sqlite", "google_sheets", "google_calendar"]:
         assert expected in providers, f"Missing provider: {expected}"
+    assert "notion" not in providers
     app.dependency_overrides.clear()
 
 
@@ -107,7 +108,7 @@ def test_list_integrations_requires_auth() -> None:
 def test_connect_redirects_for_known_provider() -> None:
     app = _make_client()
     with TestClient(app, raise_server_exceptions=True) as c:
-        for provider in ("github", "notion"):
+        for provider in ("github", "gmail", "google_sheets", "google_calendar"):
             resp = c.get(f"/api/integrations/{provider}/connect", follow_redirects=False)
             assert resp.status_code in (302, 307), (
                 f"{provider}: expected redirect, got {resp.status_code}"

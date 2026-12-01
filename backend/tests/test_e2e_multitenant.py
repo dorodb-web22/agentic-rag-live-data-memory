@@ -56,7 +56,7 @@ from app.db.session import get_db  # noqa: E402
 from app.integrations.crypto import encrypt_tokens  # noqa: E402
 from app.integrations.github import GitHubConnector  # noqa: E402
 from app.integrations.gmail import GmailConnector  # noqa: E402
-from app.integrations.notion import NotionConnector  # noqa: E402
+from app.integrations.google_calendar import GoogleCalendarConnector  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -216,15 +216,17 @@ def multitenant_env(tmp_path: Any) -> Any:
                     scope_summary="Gmail (Read-only)",
                     connected_at=now,
                 ),
-                # User B: Notion + SQLite ONLY
+                # User B: Google Calendar + SQLite ONLY
                 UserIntegration(
                     id=str(uuid.uuid4()),
                     user_id=user_b_id,
-                    provider="notion",
-                    encrypted_tokens=encrypt_tokens({"access_token": "ntn_bob_secret"}),
-                    config={"workspace": "Bob Ops"},
+                    provider="google_calendar",
+                    encrypted_tokens=encrypt_tokens(
+                        {"access_token": "ya29.bob_cal_secret", "expires_at": future_ts}
+                    ),
+                    config={},
                     status="connected",
-                    scope_summary="Notion: Bob Ops",
+                    scope_summary="Google Calendar (Read-only)",
                     connected_at=now,
                 ),
                 UserIntegration(
@@ -314,7 +316,7 @@ def test_new_user_c_starts_with_empty_workspace_and_zero_bound_tools(multitenant
         assert by_prov["github"]["status"] == "disconnected"
         assert by_prov["github"]["scope_summary"] is None
         assert by_prov["gmail"]["status"] == "disconnected"
-        assert by_prov["notion"]["status"] == "disconnected"
+        assert "notion" not in by_prov
         assert by_prov["sqlite"]["status"] == "disconnected"
         assert by_prov["sqlite"]["config"] == {}
         assert by_prov["google_sheets"]["status"] == "disconnected"
@@ -376,17 +378,18 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
             }
         ]
 
-    async def fake_notion_fetch(self: NotionConnector, query: str) -> list[dict[str, Any]]:
-        assert self.tokens.get("access_token") == "ntn_bob_secret"
+    async def fake_gcal_fetch(self: GoogleCalendarConnector, query: str) -> list[dict[str, Any]]:
+        assert self.tokens.get("access_token") == "ya29.bob_cal_secret"
         return [
             {
-                "source": "notion",
-                "citation_key": "Notion-bob88",
-                "page_id": "bob88",
-                "title": "Bob Q4 Renewal Playbook",
-                "last_edited": "2026-11-26T08:00:00Z",
-                "excerpt": "Globex renewal terms",
-                "url": "https://notion.so/bob88",
+                "source": "google_calendar",
+                "citation_key": "GCal-bob88",
+                "event_id": "bob88",
+                "summary": "Bob Q4 Renewal Review",
+                "start": "2026-11-26T08:00:00Z",
+                "end": "2026-11-26T09:00:00Z",
+                "description": "Globex renewal terms",
+                "url": "https://calendar.google.com/event?eid=bob88",
             }
         ]
 
@@ -405,23 +408,23 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
             return AIMessage(
                 content=(
                     "Alice status: SSO tracked in [GitHub-77] and approved in [Gmail-msg77a]. "
-                    "Cross-tenant spoof [Notion-bob88] [SQL-contracts-1] must be stripped."
+                    "Cross-tenant spoof [GCal-bob88] [SQL-contracts-1] must be stripped."
                 )
             )
 
         # User B turn
-        if set(bound_tools) == {"fetch_notion", "fetch_sqlite"}:
+        if set(bound_tools) == {"fetch_google_calendar", "fetch_sqlite"}:
             if not has_tool_output:
                 return AIMessage(
                     content="",
                     tool_calls=[
-                        {"id": "tc-nt", "name": "fetch_notion", "args": {"query": "Globex"}},
+                        {"id": "tc-gc", "name": "fetch_google_calendar", "args": {"query": "Globex"}},
                         {"id": "tc-sq", "name": "fetch_sqlite", "args": {"query": "contracts"}},
                     ],
                 )
             return AIMessage(
                 content=(
-                    "Bob status: Globex playbook [Notion-bob88] matches $180k deal [SQL-contracts-1]. "
+                    "Bob status: Globex review [GCal-bob88] matches $180k deal [SQL-contracts-1]. "
                     "Cross-tenant spoof [GitHub-77] [Gmail-msg77a] must be stripped."
                 )
             )
@@ -440,7 +443,7 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
     with (
         patch.object(GitHubConnector, "fetch", fake_github_fetch),
         patch.object(GmailConnector, "fetch", fake_gmail_fetch),
-        patch.object(NotionConnector, "fetch", fake_notion_fetch),
+        patch.object(GoogleCalendarConnector, "fetch", fake_gcal_fetch),
     ):
         with TestClient(app) as client_a:
             client_a.cookies.set("session", user_a["cookie"])
@@ -452,7 +455,7 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
             }
             assert cat_a["github"]["status"] == "connected"
             assert cat_a["gmail"]["status"] == "connected"
-            assert cat_a["notion"]["status"] == "disconnected"
+            assert cat_a["google_calendar"]["status"] == "disconnected"
             assert cat_a["sqlite"]["status"] == "disconnected"
 
             resp_a = client_a.post(
@@ -463,7 +466,7 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
             ans_a = next(d for ev, d in _parse_sse_frames(resp_a.text) if ev == "answer")
             assert "[GitHub-77]" in ans_a["answer"]
             assert "[Gmail-msg77a]" in ans_a["answer"]
-            assert "[Notion-bob88]" not in ans_a["answer"]
+            assert "[GCal-bob88]" not in ans_a["answer"]
             assert "[SQL-contracts-1]" not in ans_a["answer"]
             assert {r["citation_key"] for r in ans_a["evidence"]} == {"GitHub-77", "Gmail-msg77a"}
 
@@ -477,14 +480,14 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
         with TestClient(app) as client_b:
             client_b.cookies.set("session", user_b["cookie"])
 
-            # Bob's integrations catalog shows ONLY Notion + SQLite connected
+            # Bob's integrations catalog shows ONLY Google Calendar + SQLite connected
             cat_b = {
                 i["provider"]: i
                 for i in client_b.get("/api/integrations").json()["integrations"]
             }
             assert cat_b["github"]["status"] == "disconnected"
             assert cat_b["gmail"]["status"] == "disconnected"
-            assert cat_b["notion"]["status"] == "connected"
+            assert cat_b["google_calendar"]["status"] == "connected"
             assert cat_b["sqlite"]["status"] == "connected"
 
             resp_b = client_b.post(
@@ -493,12 +496,12 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
             )
             assert resp_b.status_code == 200
             ans_b = next(d for ev, d in _parse_sse_frames(resp_b.text) if ev == "answer")
-            assert "[Notion-bob88]" in ans_b["answer"]
+            assert "[GCal-bob88]" in ans_b["answer"]
             assert "[SQL-contracts-1]" in ans_b["answer"]
             assert "[GitHub-77]" not in ans_b["answer"]
             assert "[Gmail-msg77a]" not in ans_b["answer"]
             assert {r["citation_key"] for r in ans_b["evidence"]} == {
-                "Notion-bob88",
+                "GCal-bob88",
                 "SQL-contracts-1",
             }
             # Verify Bob's real SQLite row data came from bob_private_deals.db
@@ -693,9 +696,9 @@ def test_concurrent_multitenant_queries_never_cross_contaminate(
         await asyncio.sleep(0.05)
         return [{"source": "github", "citation_key": "GitHub-301", "number": 301, "title": "Alice PR"}]
 
-    async def slow_notion_fetch(self: NotionConnector, query: str) -> list[dict[str, Any]]:
+    async def slow_gcal_fetch(self: GoogleCalendarConnector, query: str) -> list[dict[str, Any]]:
         await asyncio.sleep(0.05)
-        return [{"source": "notion", "citation_key": "Notion-401", "page_id": "401", "title": "Bob Spec"}]
+        return [{"source": "google_calendar", "citation_key": "GCal-401", "event_id": "401", "summary": "Bob Sync"}]
 
     def llm_handler(bound_tools: list[str], messages: list[Any]) -> AIMessage:
         has_tool_output = any(getattr(m, "type", "") == "tool" for m in messages)
@@ -705,15 +708,15 @@ def test_concurrent_multitenant_queries_never_cross_contaminate(
                     content="",
                     tool_calls=[{"id": "a1", "name": "fetch_github", "args": {"query": "pr"}}],
                 )
-            return AIMessage(content="Alice concurrent result [GitHub-301] [Notion-401].")
-        if "fetch_notion" in bound_tools:
+            return AIMessage(content="Alice concurrent result [GitHub-301] [GCal-401].")
+        if "fetch_google_calendar" in bound_tools:
             if not has_tool_output:
                 return AIMessage(
                     content="",
-                    tool_calls=[{"id": "b1", "name": "fetch_notion", "args": {"query": "spec"}}],
+                    tool_calls=[{"id": "b1", "name": "fetch_google_calendar", "args": {"query": "sync"}}],
                 )
-            return AIMessage(content="Bob concurrent result [Notion-401] [GitHub-301].")
-        return AIMessage(content="Charlie concurrent result [GitHub-301] [Notion-401].")
+            return AIMessage(content="Bob concurrent result [GCal-401] [GitHub-301].")
+        return AIMessage(content="Charlie concurrent result [GitHub-301] [GCal-401].")
 
     async def _run_concurrent() -> None:
         saver = InMemorySaver()
@@ -721,7 +724,7 @@ def test_concurrent_multitenant_queries_never_cross_contaminate(
 
         with (
             patch.object(GitHubConnector, "fetch", slow_github_fetch),
-            patch.object(NotionConnector, "fetch", slow_notion_fetch),
+            patch.object(GoogleCalendarConnector, "fetch", slow_gcal_fetch),
             SessionLocal() as sa,
             SessionLocal() as sb,
             SessionLocal() as sc,
@@ -751,13 +754,13 @@ def test_concurrent_multitenant_queries_never_cross_contaminate(
         ans_b, ev_b = res_b
         ans_c, ev_c = res_c
 
-        assert "[GitHub-301]" in ans_a and "[Notion-401]" not in ans_a
+        assert "[GitHub-301]" in ans_a and "[GCal-401]" not in ans_a
         assert ev_a is not None and [r["citation_key"] for r in ev_a] == ["GitHub-301"]
 
-        assert "[Notion-401]" in ans_b and "[GitHub-301]" not in ans_b
-        assert ev_b is not None and [r["citation_key"] for r in ev_b] == ["Notion-401"]
+        assert "[GCal-401]" in ans_b and "[GitHub-301]" not in ans_b
+        assert ev_b is not None and [r["citation_key"] for r in ev_b] == ["GCal-401"]
 
-        assert "[GitHub-301]" not in ans_c and "[Notion-401]" not in ans_c
+        assert "[GitHub-301]" not in ans_c and "[GCal-401]" not in ans_c
         assert ev_c is None
 
     asyncio.run(_run_concurrent())

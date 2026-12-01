@@ -37,7 +37,7 @@ def register(cls: type["BaseConnector"]) -> type["BaseConnector"]:
 COMING_SOON_STUBS: list[dict[str, Any]] = []
 
 # Canonical display order for GET /api/integrations
-_PROVIDER_ORDER = ["github", "gmail", "notion", "sqlite", "google_sheets", "google_calendar"]
+_PROVIDER_ORDER = ["github", "gmail", "sqlite", "google_sheets", "google_calendar"]
 
 
 # ── Auto-refresh helpers ──────────────────────────────────────────────────────
@@ -153,5 +153,4 @@ import app.integrations.github  # noqa: E402, F401
 import app.integrations.gmail  # noqa: E402, F401
 import app.integrations.google_calendar  # noqa: E402, F401
 import app.integrations.google_sheets  # noqa: E402, F401
-import app.integrations.notion  # noqa: E402, F401
 import app.integrations.sqlite_upload  # noqa: E402, F401
