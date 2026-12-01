@@ -150,6 +150,65 @@ def test_multitenant_isolation_user_b_cannot_read_user_a_thread(client: TestClie
 
 
 # ---------------------------------------------------------------------------
+# PATCH /api/conversations/{thread_id}
+# ---------------------------------------------------------------------------
+
+
+def test_rename_conversation_returns_updated_summary_for_owner(client: TestClient) -> None:
+    renamed_summary = {
+        "id": "conv-uuid-1",
+        "thread_id": THREAD_ID,
+        "title": "Q4 Roadmap Sync",
+        "updated_at": "2026-01-01T00:00:01+00:00",
+    }
+    with patch(
+        "app.routes.conversations.rename_conversation",
+        new_callable=AsyncMock,
+        return_value=renamed_summary,
+    ) as mock_rename:
+        client.cookies.set("session", COOKIE_A)
+        resp = client.patch(
+            f"/api/conversations/{THREAD_ID}",
+            json={"title": "  Q4   Roadmap Sync  "},
+        )
+        assert mock_rename.call_args[0][1] == USER_A_ID
+        assert mock_rename.call_args[0][2] == THREAD_ID
+        assert mock_rename.call_args[0][3] == "Q4 Roadmap Sync"
+
+    assert resp.status_code == 200
+    assert resp.json() == renamed_summary
+
+
+def test_multitenant_isolation_user_b_cannot_rename_user_a_thread(client: TestClient) -> None:
+    """CORE ISOLATION TEST: User B gets 404 trying to rename User A's thread."""
+    with patch(
+        "app.routes.conversations.rename_conversation",
+        new_callable=AsyncMock,
+        return_value=None,
+    ) as mock_rename:
+        client.cookies.set("session", COOKIE_B)
+        resp = client.patch(
+            f"/api/conversations/{THREAD_ID}",
+            json={"title": "Hijacked Title"},
+        )
+        assert mock_rename.call_args[0][1] == USER_B_ID
+
+    assert resp.status_code == 404
+
+
+def test_rename_requires_auth_and_validates_title(client: TestClient) -> None:
+    # Unauthenticated -> 401
+    unauth = client.patch(f"/api/conversations/{THREAD_ID}", json={"title": "New Title"})
+    assert unauth.status_code == 401
+
+    # Blank / whitespace-only or overly long title -> 422
+    client.cookies.set("session", COOKIE_A)
+    for bad_title in ["", "   ", "\n\t  ", "x" * 201]:
+        bad_resp = client.patch(f"/api/conversations/{THREAD_ID}", json={"title": bad_title})
+        assert bad_resp.status_code == 422
+
+
+# ---------------------------------------------------------------------------
 # DELETE /api/conversations/{thread_id}
 # ---------------------------------------------------------------------------
 

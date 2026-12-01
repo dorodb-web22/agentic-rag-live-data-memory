@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Conversation, ConversationTurn, _uuid
@@ -85,6 +85,37 @@ async def get_conversation(
             }
             for t in turns
         ],
+    }
+
+
+async def rename_conversation(
+    db: AsyncSession, user_id: str, thread_id: str, title: str
+) -> dict[str, Any] | None:
+    """Rename a conversation owned by user_id without altering its sort timestamp.
+
+    Returns the updated conversation summary dict, or None if not found / not owned.
+    """
+    result = await db.execute(
+        select(Conversation).where(
+            Conversation.user_id == user_id, Conversation.thread_id == thread_id
+        )
+    )
+    conv = result.scalar_one_or_none()
+    if conv is None:
+        return None
+
+    preserved_updated_at = conv.updated_at
+    await db.execute(
+        update(Conversation)
+        .where(Conversation.id == conv.id, Conversation.user_id == user_id)
+        .values(title=title, updated_at=preserved_updated_at)
+    )
+    conv.title = title
+    return {
+        "id": conv.id,
+        "thread_id": conv.thread_id,
+        "title": title,
+        "updated_at": preserved_updated_at.isoformat(),
     }
 
 

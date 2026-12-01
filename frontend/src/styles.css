@@ -557,29 +557,145 @@ body.is-resizing-panels * {
   font-weight: 600;
 }
 
-.history-remove {
-  width: 26px;
-  height: 26px;
+.history-row--editing {
+  background: var(--surface-2);
+  padding: 8px;
+}
+
+.history-menu-btn {
+  min-inline-size: 28px;
+  min-block-size: 28px;
   flex-shrink: 0;
   margin-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: var(--ink-3);
   font-size: 16px;
+  line-height: 1;
+  letter-spacing: 0.04em;
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 
-.history-row:hover .history-remove,
-.history-row:focus-within .history-remove,
-.history-remove:focus-visible {
+.history-row:hover .history-menu-btn,
+.history-row:focus-within .history-menu-btn,
+.history-row--active .history-menu-btn,
+.history-menu-btn--open,
+.history-menu-btn:focus-visible {
   opacity: 1;
 }
 
-.history-remove:hover {
+.history-menu-btn:hover,
+.history-menu-btn--open {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.history-menu-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .history-menu-btn {
+    opacity: 1;
+    min-inline-size: 32px;
+    min-block-size: 32px;
+  }
+}
+
+.chat-menu-popup {
+  position: fixed;
+  z-index: 60;
+  min-inline-size: 148px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.chat-menu-items {
+  display: grid;
+  gap: 2px;
+}
+
+.chat-menu-item {
+  inline-size: 100%;
+  min-block-size: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.chat-menu-item:hover {
+  background: var(--surface-hover);
+}
+
+.chat-menu-item:focus-visible {
+  background: var(--surface-hover);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.chat-menu-item--danger {
   color: var(--danger);
+}
+
+.chat-menu-item--danger:hover,
+.chat-menu-item--danger:focus-visible {
   background: var(--danger-soft);
+}
+
+.history-rename-form {
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.history-rename-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.history-rename-input:focus-visible {
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+.history-rename-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.history-rename-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .sidebar-footer {
@@ -1564,7 +1680,16 @@ body.is-resizing-panels * {
   color: var(--ink-3);
 }
 
-/* ===== Settings dialog ===== */
+/* ===== Settings & Confirmation dialogs ===== */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 .settings-dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
@@ -1574,6 +1699,35 @@ body.is-resizing-panels * {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
+}
+
+.confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.confirm-dialog-panel {
+  gap: 12px;
+}
+
+.confirm-dialog-copy {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog-copy strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .settings-dialog::backdrop {

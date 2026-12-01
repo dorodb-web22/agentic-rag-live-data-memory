@@ -118,6 +118,8 @@ export async function buildRateLimitError(
   return new RateLimitApiError(retrySecs, detail);
 }
 
+export const MAX_CONVERSATION_TITLE_LENGTH = 200;
+
 export function deriveTitle(firstQuery: string): string {
   const trimmed = firstQuery.trim().replace(/\s+/g, ' ');
   if (!trimmed) return 'Untitled conversation';
@@ -133,6 +135,16 @@ export function upsertConversation(
     return item.id !== updated.id;
   });
   return [updated, ...without];
+}
+
+export function renameConversationInList(
+  list: SavedConversation[],
+  idOrThreadId: string,
+  title: string,
+): SavedConversation[] {
+  return list.map((item) =>
+    item.threadId === idOrThreadId || item.id === idOrThreadId ? { ...item, title } : item,
+  );
 }
 
 export function deleteConversation(
@@ -221,6 +233,36 @@ export async function fetchConversationDetail(
   }
   const detail = (await response.json()) as ServerConversationDetail;
   return mapConversationDetail(detail);
+}
+
+export async function renameConversationRemote(
+  threadId: string,
+  title: string,
+): Promise<ServerConversationSummary> {
+  const response = await fetch(`/api/conversations/${encodeURIComponent(threadId)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ title }),
+  });
+  if (response.status === 401) throw new UnauthorizedApiError();
+  if (response.status === 429) throw await buildRateLimitError(response);
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body.detail === 'string' && body.detail.trim()) {
+        detail = body.detail.trim();
+      }
+    } catch {
+      /* ignore non-JSON error body */
+    }
+    throw new Error(detail || `Failed to rename conversation (${response.status}).`);
+  }
+  return (await response.json()) as ServerConversationSummary;
 }
 
 export async function deleteConversationRemote(threadId: string): Promise<void> {
