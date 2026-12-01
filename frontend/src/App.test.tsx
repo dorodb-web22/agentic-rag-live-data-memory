@@ -219,8 +219,10 @@ describe('App — Auth Gate, Personalization & Server-Side History', () => {
       );
     });
 
-    // Delete conversation calls DELETE /api/conversations/{thread_id}
-    fireEvent.click(screen.getByRole('button', { name: /Delete chat: Pricing & GitHub check/i }));
+    // Delete conversation via three-dot menu + confirmation dialog calls DELETE /api/conversations/{thread_id}
+    fireEvent.click(screen.getByRole('button', { name: /Chat options for Pricing & GitHub check/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    fireEvent.click(screen.getByTestId('confirm-delete-chat-btn'));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/conversations/thread-server-1',

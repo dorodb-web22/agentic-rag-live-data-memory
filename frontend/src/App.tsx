@@ -209,6 +209,7 @@ export default function App({ onNavigate }: AppProps = {}) {
     conversations,
     activeThreadId,
     selectConversation,
+    renameConversation,
     removeConversation,
     clearAllConversations,
     hydrateAllConversations,
@@ -559,7 +560,8 @@ export default function App({ onNavigate }: AppProps = {}) {
           composerRef.current?.focus();
         }}
         onSelect={(threadId) => void selectConversation(threadId)}
-        onDelete={(threadId) => void removeConversation(threadId)}
+        onRename={renameConversation}
+        onDelete={removeConversation}
         onOpenIntegrations={() => openIntegrationsHub(null)}
         onOpenSettings={() => setSettingsOpen(true)}
       />

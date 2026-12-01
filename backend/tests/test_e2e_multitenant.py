@@ -541,15 +541,38 @@ def test_user_a_and_user_b_strict_tool_citation_memory_and_chat_isolation(
         assert msgs_a == ["Alice launch check"]
         assert msgs_b == ["Bob contract check"]
 
-        # Cross-tenant checks for Alice and Charlie
+        # Cross-tenant checks for Alice and Charlie + real DB rename/delete persistence
         with TestClient(app) as client_a_check:
             client_a_check.cookies.set("session", user_a["cookie"])
             assert client_a_check.get("/api/conversations/bob-only-thread").status_code == 404
+            assert client_a_check.patch(
+                "/api/conversations/bob-only-thread", json={"title": "Tamper"}
+            ).status_code == 404
             assert client_a_check.delete("/api/conversations/bob-only-thread").status_code == 404
             # Alice's own thread survived Bob's earlier DELETE attempt intact
             alice_detail = client_a_check.get("/api/conversations/alice-only-thread")
             assert alice_detail.status_code == 200
             assert len(alice_detail.json()["messages"]) == 2
+
+            # Alice renames her private thread; persisted in DB and leaves shared_slug untouched
+            rename_resp = client_a_check.patch(
+                "/api/conversations/alice-only-thread",
+                json={"title": "Alice Executive Briefing"},
+            )
+            assert rename_resp.status_code == 200
+            assert rename_resp.json()["title"] == "Alice Executive Briefing"
+
+            alice_list = client_a_check.get("/api/conversations").json()["conversations"]
+            titles_by_thread = {c["thread_id"]: c["title"] for c in alice_list}
+            assert titles_by_thread["alice-only-thread"] == "Alice Executive Briefing"
+            assert titles_by_thread[shared_slug] == "Alice launch check"
+
+            # Deleting alice-only-thread removes ONLY that conversation and preserves shared_slug
+            del_resp = client_a_check.delete("/api/conversations/alice-only-thread")
+            assert del_resp.status_code == 200
+            after_del_list = client_a_check.get("/api/conversations").json()["conversations"]
+            assert [c["thread_id"] for c in after_del_list] == [shared_slug]
+            assert client_a_check.get("/api/conversations/alice-only-thread").status_code == 404
 
         with TestClient(app) as client_c_check:
             client_c_check.cookies.set("session", user_c["cookie"])

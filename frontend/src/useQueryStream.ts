@@ -7,6 +7,8 @@ import {
   fetchConversationDetail,
   fetchConversations,
   RateLimitApiError,
+  renameConversationInList,
+  renameConversationRemote,
   UnauthorizedApiError,
   upsertConversation,
   type ChatMessage,
@@ -439,25 +441,42 @@ export function useQueryStream(options: UseQueryStreamOptions = {}) {
     [],
   );
 
+  const renameConversation = useCallback(async (threadId: string, nextTitle: string) => {
+    const cleaned = nextTitle.trim().replace(/\s+/g, ' ');
+    if (!cleaned) {
+      throw new Error('Chat title cannot be empty.');
+    }
+    try {
+      const updated = await renameConversationRemote(threadId, cleaned);
+      const resolvedTitle = updated?.title?.trim() || cleaned;
+      setConversations((prev) => renameConversationInList(prev, threadId, resolvedTitle));
+    } catch (cause) {
+      if (cause instanceof UnauthorizedApiError) {
+        onUnauthorizedRef.current?.();
+      } else if (cause instanceof RateLimitApiError) {
+        setRateLimitMessage(cause.message);
+        setRateLimitSecondsLeft(cause.retryAfterSeconds);
+      }
+      throw cause;
+    }
+  }, []);
+
   const removeConversation = useCallback(
     async (threadId: string) => {
-      setConversations((prev) => deleteConversation(prev, threadId));
-      if (threadIdRef.current === threadId) {
-        reset();
-      }
       try {
         await deleteConversationRemote(threadId);
+        setConversations((prev) => deleteConversation(prev, threadId));
+        if (threadIdRef.current === threadId) {
+          reset();
+        }
       } catch (cause) {
         if (cause instanceof UnauthorizedApiError) {
           onUnauthorizedRef.current?.();
-          return;
+        } else if (cause instanceof RateLimitApiError) {
+          setRateLimitMessage(cause.message);
+          setRateLimitSecondsLeft(cause.retryAfterSeconds);
         }
-        try {
-          const fresh = await fetchConversations();
-          setConversations(fresh);
-        } catch {
-          /* ignore */
-        }
+        throw cause;
       }
     },
     [reset],
@@ -504,6 +523,7 @@ export function useQueryStream(options: UseQueryStreamOptions = {}) {
     conversations,
     activeThreadId,
     selectConversation,
+    renameConversation,
     removeConversation,
     clearAllConversations,
     hydrateAllConversations,
